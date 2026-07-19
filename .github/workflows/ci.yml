@@ -36,7 +36,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain (pinned via lockfile)
       # - uses: actions/setup-node@v4
@@ -52,7 +52,7 @@ jobs:
     name: Type check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain (pinned via lockfile)
       # - uses: actions/setup-python@v5
@@ -67,7 +67,7 @@ jobs:
     name: Schema drift
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain (pinned via lockfile)
       # - uses: actions/setup-python@v5
@@ -85,7 +85,7 @@ jobs:
     name: Unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain (pinned via lockfile)
       # - uses: actions/setup-python@v5
@@ -120,7 +120,7 @@ jobs:
     #       --health-retries=5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain (pinned via lockfile)
       # - uses: actions/setup-python@v5
@@ -146,7 +146,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: install your toolchain and start the stack under test
       # - run: just up
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # FILL: build the production artifact — the same image/package you'd
       # actually publish, not a lighter dev variant. Scanning anything else
@@ -189,7 +189,7 @@ jobs:
     name: Compute version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history, not the default shallow clone: a history-derived
           # version is computed from tags and the commit distance since the
@@ -210,7 +210,7 @@ jobs:
     name: Validate ops artifacts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Download the pinned binary directly rather than a third-party
       # "setup-actionlint" marketplace action — one fewer supply-chain link
