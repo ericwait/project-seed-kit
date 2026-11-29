@@ -10,9 +10,9 @@
 
 ## Definition of Done
 
-- [ ] Tests pass at every tier this change touches
-- [ ] Lint, format, and types are clean
-- [ ] Schema-drift check is clean (if models changed)
+- [ ] Tests pass at every tier this change touches (`just test`)
+- [ ] Lint, format, and types are clean (`just lint`, `just typecheck`)
+- [ ] Contract / schema-drift check is clean (`just check-drift`)
 - [ ] Docs updated (if behavior or structure changed)
-- [ ] Changelog entry added (if user-facing)
+- [ ] Changelog entry added (if user-facing; required on PRs to `main`)
 - [ ] Decision stamp + `docs/decisions/README.md` row added (if a decision was made)
