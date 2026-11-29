@@ -27,6 +27,8 @@ repos:
 
   # Real, working, and language-agnostic: keeps sibling agent context files
   # (GEMINI.md, AGENTS.md, .cursorrules) identical to CLAUDE.md (Pillar V).
+  # (If a repo intentionally carries tool-specific frontmatter in a sibling,
+  # switch `cmp -s` to `diff <(grep '^## ' CLAUDE.md) <(grep '^## ' "$f")`.)
   - repo: local
     hooks:
       - id: agent-file-sync

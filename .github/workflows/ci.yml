@@ -29,6 +29,12 @@ jobs:
   # ---------------------------------------------------------------------------
   # FAST TIER — every PR, every push to a PR. Minutes-not-hours by design:
   # secret scan, ops validation, lint, types, drift, unit, integration.
+  #
+  # LFS HYGIENE (Playbook Pillar VIII): if this repo stores large binary test
+  # fixtures in Git LFS, keep `lfs: false` (actions/checkout's default) on all
+  # fast-tier jobs (`lint`, `typecheck`, `check-drift`, `unit-tests`) so routine
+  # PR pushes never exhaust GitHub LFS bandwidth. Enable `lfs: true` ONLY on
+  # `integration-tests` or `e2e-tests` jobs that actually read those fixtures.
   # ---------------------------------------------------------------------------
 
   secret-scan:
@@ -72,6 +78,9 @@ jobs:
         run: bash -n ops/bootstrap-repo.sh
 
       # Pillar V: sibling agent files must never silently drift from CLAUDE.md.
+      # (If a repo intentionally carries tool-specific frontmatter in a sibling,
+      # adjust this check to enforce identical `## ` section headings via
+      # `diff <(grep '^## ' CLAUDE.md) <(grep '^## ' "$sibling")`.)
       - name: Verify sibling agent context sync
         run: |
           if [ -f CLAUDE.md ]; then
