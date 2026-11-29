@@ -22,6 +22,7 @@
 # ==============================================================================
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set windows-shell := ["bash.exe", "-euo", "pipefail", "-c"]
 
 # List every recipe with its doc comment (run with no args).
 default:
@@ -136,13 +137,21 @@ reset:
     echo "not implemented — FILL: clean local state/volumes/build dirs, then invoke \`just dev\`" >&2
     exit 1
 
-# CONTRACT: print SemVer computed from git history (tags, branch, distance) —
-# never hand-edited.
-#   - `just version` (default `current`): current computed SemVer (e.g. 0.2.0-alpha.4).
+# CONTRACT: print SemVer computed from git history or manifest single-source
+# (never duplicated or hand-edited in multiple places).
+# Two supported modes (Playbook Pillar VII):
+#   - Mode 1 (History-computed): GitVersion / hatch-vcs / setuptools-scm for
+#     services and git-checkout builds.
+#   - Mode 2 (Manifest single-source): read from pyproject.toml / Cargo.toml /
+#     CMakeLists.txt / VERSION for libraries built downstream from .git-less
+#     source tarballs (conda-forge, vcpkg, crates.io, PyPI sdist), gated by
+#     tag-equality in CI.
+# Usage:
+#   - `just version` (default `current`): current version (e.g. 0.2.0-alpha.4 or manifest version).
 #   - `just version released`: latest released SemVer tag on `main` (or 0.0.0
 #     before the first tag), used by /release and /hotfix as the bump base.
 #
-# Print SemVer computed from git history (`current` or `released`).
+# Print SemVer (`current` or `released`).
 version mode="current":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -156,7 +165,7 @@ version mode="current":
             fi
             ;;
         current)
-            echo "not implemented — FILL: compute SemVer from git history (e.g. gitversion or hatch-vcs)" >&2
+            echo "not implemented — FILL: Mode 1 (gitversion / hatch-vcs) or Mode 2 (read manifest version)" >&2
             exit 1
             ;;
         *)
@@ -277,6 +286,28 @@ doctor:
         add_row 7 "Runtime health" "SKIP" "no health recipe (non-service project)"
     fi
 
+    # 8. Git LFS fixtures hydrated (when .gitattributes tracks LFS files)
+    if [ -f .gitattributes ] && grep -q "filter=lfs" .gitattributes; then
+        if ! command -v git-lfs >/dev/null 2>&1; then
+            add_row 8 "Git LFS fixtures" "FAIL" "git-lfs not installed (.gitattributes uses filter=lfs)"
+        else
+            unhydrated=0
+            while IFS= read -r lfs_file; do
+                [ -f "$lfs_file" ] || continue
+                if head -n 1 "$lfs_file" 2>/dev/null | grep -q "^version https://git-lfs.github.com/spec/v1"; then
+                    unhydrated=$((unhydrated + 1))
+                fi
+            done < <(git lfs ls-files -n 2>/dev/null || true)
+            if [ "$unhydrated" -gt 0 ]; then
+                add_row 8 "Git LFS fixtures" "FAIL" "${unhydrated} unhydrated LFS pointer(s) — run 'git lfs pull'"
+            else
+                add_row 8 "Git LFS fixtures" "OK" "all tracked LFS fixtures hydrated"
+            fi
+        fi
+    else
+        add_row 8 "Git LFS fixtures" "SKIP" "no LFS-tracked files"
+    fi
+
     echo "| # | Check | Status | Detail |"
     echo "| --- | --- | --- | --- |"
     printf '%s\n' "${rows[@]}"
@@ -336,13 +367,15 @@ down:
 migrate:
     @echo "not implemented — FILL: apply pending migrations (or delete if no datastore)" >&2; exit 1
 
-# CONTRACT: check running app or packaged binary health (e.g. curl `/health`
-# for a service, or run binary `--version`/self-check for a CLI/native app).
-# Read-only; exits non-zero if unreachable or unhealthy.
+# CONTRACT: check running app or packaged library/CLI health.
+#   - Webapp / Service: curl `/health` endpoint and pretty-print status/version.
+#   - Library / Native CLI (if kept): import package or run binary to print
+#     version, runtime config, and hardware/backend capabilities (e.g. CUDA/SIMD).
+# Read-only; exits non-zero if unreachable, unimportable, or unhealthy.
 #
 # Check runtime or artifact health and print status.
 health:
-    @echo "not implemented — FILL: curl health endpoint or run binary smoke check" >&2; exit 1
+    @echo "not implemented — FILL: curl /health or print package version & backend capabilities" >&2; exit 1
 
 # CONTRACT: convenience alias for `just test e2e` — run the end-to-end tier
 # against a running stack, clean consumer install, or native app/simulator.
