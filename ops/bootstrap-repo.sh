@@ -69,6 +69,40 @@ MAIN_BRANCH="main"
 DEVELOP_BRANCH="develop"
 
 # ---------------------------------------------------------------------------
+# Configurable policy overrides (strict defaults preserved)
+#
+#   VERSION_MODE:
+#     - "gitversion" (default): requires merge commits and disables squash and
+#       rebase merges, because history-computed versioning reads merge topology.
+#     - "manifest": allows merge commits and squash merges (for libraries using
+#       manifest single-source versioning + a CI tag-equality gate).
+#
+#   REQUIRED_APPROVING_REVIEW_COUNT:
+#     - "1" (default): strict peer review on every PR.
+#     - "0": solo-maintainer override — keeps PR-only merges, required CI checks,
+#       enforce_admins=true, and no force-pushes without locking a solo author
+#       out of merging green PRs. Export explicitly to use:
+#         REQUIRED_APPROVING_REVIEW_COUNT=0 ops/bootstrap-repo.sh
+# ---------------------------------------------------------------------------
+
+VERSION_MODE="${VERSION_MODE:-gitversion}"
+if [[ "${VERSION_MODE}" != "gitversion" && "${VERSION_MODE}" != "manifest" ]]; then
+  echo "ERROR: VERSION_MODE must be 'gitversion' or 'manifest' (got '${VERSION_MODE}')." >&2
+  exit 1
+fi
+
+REQUIRED_APPROVING_REVIEW_COUNT="${REQUIRED_APPROVING_REVIEW_COUNT:-1}"
+if [[ ! "${REQUIRED_APPROVING_REVIEW_COUNT}" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: REQUIRED_APPROVING_REVIEW_COUNT must be a non-negative integer (got '${REQUIRED_APPROVING_REVIEW_COUNT}')." >&2
+  exit 1
+fi
+
+ALLOW_SQUASH_MERGE="false"
+if [[ "${VERSION_MODE}" == "manifest" ]]; then
+  ALLOW_SQUASH_MERGE="true"
+fi
+
+# ---------------------------------------------------------------------------
 # Required status checks (exact `name:` strings from .github/workflows/ci.yml).
 #
 # Note: GitHub matches the job `name:` field (e.g. "Lint", "Secret scan"),
@@ -114,14 +148,19 @@ echo
 echo "  1. Ensure '${DEVELOP_BRANCH}' exists (branched from '${MAIN_BRANCH}' if missing)"
 echo "     and set it as the repository's default branch."
 echo "  2. Protect '${MAIN_BRANCH}' and '${DEVELOP_BRANCH}':"
-echo "       - require a pull request with >=1 approving review"
+echo "       - require a pull request with >=${REQUIRED_APPROVING_REVIEW_COUNT} approving review(s)"
 echo "       - dismiss stale approvals on new commits"
 echo "       - block force pushes and branch deletion"
 echo "       - enforce rules on admins (no direct push bypass)"
 echo "       - required checks on '${DEVELOP_BRANCH}': ${REQUIRED_STATUS_CHECKS_DEVELOP[*]}"
 echo "       - required checks on '${MAIN_BRANCH}': ${REQUIRED_STATUS_CHECKS_MAIN[*]}"
-echo "  3. Set merge strategy: allow merge commits, disable squash and rebase merges"
-echo "     (history-computed versioning reads merge history — see GitVersion.yml)."
+if [[ "${VERSION_MODE}" == "gitversion" ]]; then
+  echo "  3. Set merge strategy (VERSION_MODE=gitversion): allow merge commits,"
+  echo "     disable squash and rebase merges (GitVersion reads merge history)."
+else
+  echo "  3. Set merge strategy (VERSION_MODE=manifest): allow merge commits and"
+  echo "     squash merges, disable rebase merges."
+fi
 echo "  4. Enable Dependabot vulnerability alerts and automated security fixes."
 echo "  5. Enable secret scanning and push protection (best-effort — some plans"
 echo "     don't offer these on private repos; a 403 here is a warning, not a failure)."
@@ -214,7 +253,7 @@ protect_branch() {
   "required_pull_request_reviews": {
     "dismiss_stale_reviews": true,
     "require_code_owner_reviews": false,
-    "required_approving_review_count": 1
+    "required_approving_review_count": ${REQUIRED_APPROVING_REVIEW_COUNT}
   },
   "restrictions": null,
   "allow_force_pushes": false,
@@ -241,10 +280,10 @@ protect_branch "${DEVELOP_BRANCH}" "${REQUIRED_STATUS_CHECKS_DEVELOP[@]}"
 # and when. Squash-merging replaces that history with a single flat commit;
 # rebase-merging rewrites it entirely. Either one deletes the exact signal
 # the versioning tool reads, silently, well after the setting was changed.
-gh_api_soft "require merge commits; disable squash and rebase merges" \
+gh_api_soft "set merge strategy (VERSION_MODE=${VERSION_MODE}: merge=true, squash=${ALLOW_SQUASH_MERGE}, rebase=false)" \
   --method PATCH "repos/${REPO}" \
   -F "allow_merge_commit=true" \
-  -F "allow_squash_merge=false" \
+  -F "allow_squash_merge=${ALLOW_SQUASH_MERGE}" \
   -F "allow_rebase_merge=false"
 
 # ---------------------------------------------------------------------------
