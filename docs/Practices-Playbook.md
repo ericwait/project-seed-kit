@@ -311,14 +311,29 @@ unreviewed; CI cost stays flat while the team grows.
 
 ---
 
-## Pillar VII — Releases: computed, honest, guided
+## Pillar VII — Releases: single-source, honest, guided
 
-The version number is computed from git history — tags, branch, distance —
-never hand-edited. Integration builds carry a pre-release label that climbs per
-commit; release builds are the clean tag. The computed version is stamped into
-every build artifact (container image label/endpoint, package `__version__`, or
-native binary `--version`) so "what exactly is running?" is one request or one
-flag, never an investigation.
+A project's version has a **single source of truth**, never duplicated across
+manifests or hand-edited in parallel. Two realizations are valid, chosen
+deliberately to match how the project is distributed:
+
+1. **History-computed (`GitVersion.yml`, `hatch-vcs`, `setuptools-scm`)** — best
+   for deployed services, webapps, and containers where CI builds from a full
+   git checkout (`fetch-depth: 0`) and merge commits are enforced. Integration
+   builds carry a pre-release label that climbs per commit; release builds are
+   the clean tag.
+2. **Manifest single-source + CI tag-equality gate** — required for libraries
+   distributed via tarball-based packaging ecosystems (`conda-forge`, `vcpkg`,
+   `crates.io`, PyPI sdist) where downstream builders compile from GitHub
+   release source tarballs containing **no `.git` directory**. The version lives
+   once in the build manifest (`pyproject.toml`, `Cargo.toml`, `CMakeLists.txt`,
+   or `VERSION`), and the release workflow mechanically refuses to publish if
+   the git tag (`vX.Y.Z`) and manifest version disagree.
+
+Whichever mode you choose, the release version is stamped into every build
+artifact (container image label/endpoint, package `__version__`, or native
+binary `--version`) so "what exactly is running?" is one request or one flag,
+never an investigation.
 
 The changelog is a standard, human-readable format (Keep a Changelog), updated
 as work merges — and enforced, not requested: both the release PR gate in CI and
@@ -364,8 +379,9 @@ request; a hotfix has never silently reverted.
 Sensitive data moves with deliberate friction. There is no convenience
 automation for pulling production data onto a laptop — that copy is a manual,
 conscious act, and the *absence* of a script is the design. Every operation
-that destroys or exports data requires a typed confirmation of exactly what is
-about to happen.
+that destroys data, exports sensitive data, or overwrites ground-truth
+reference test datasets (snapshot-regeneration scripts) requires a typed
+confirmation of exactly what is about to happen.
 
 When shareable data is needed — demos, training, development against realistic
 shapes — an anonymization pass produces it, held to a higher standard than most
@@ -375,6 +391,13 @@ identity everywhere, so the data stays referentially coherent),
 transaction that rolls back if a final sweep finds any real value left — it
 fails closed), and **honest** (its known coverage gaps are written down next to
 the code, so the next field added to the schema gets added to the scrub).
+
+For libraries and scientific/native apps that carry large **reference test
+datasets or binary fixtures** (via Git LFS or external checksummed archives),
+`just doctor` verifies fixtures are hydrated (not unhydrated ~130-byte LFS
+pointers) and fast-tier CI checkouts default to `lfs: false` so routine PR
+pushes never exhaust LFS bandwidth — only integration/e2e jobs that actually
+read the fixtures pull them.
 
 Backups run on a schedule, and — the part most projects skip — they are
 *proven*: restore drills happen on a calendar, performed by the second
@@ -387,17 +410,20 @@ production incident is debugged with evidence rather than folklore.
 
 **Getting there.**
 
-- Add the typed-confirmation pattern to your first destructive command and
-  never write one without it again.
+- Add the typed-confirmation pattern to your first destructive command or
+  ground-truth snapshot regenerator and never write one without it again.
 - Build the anonymizer the first time someone asks for a demo dataset — with
   the fail-closed sweep from the start, because retrofitting verification into
   a scrub is how leaks happen.
+- Keep Git LFS checkouts disabled (`lfs: false`) on fast-tier CI jobs and check
+  fixture hydration in `just doctor`.
 - Schedule the first restore drill within a month of the first backup, and put
   a second name on it.
 
 **It's working when** the demo dataset can be handed to anyone without a second
-thought; you know your restore time because you've measured it; the project
-runs unbothered through any one person's vacation.
+thought; you know your restore time because you've measured it; ground-truth
+fixtures are never overwritten by accident; the project runs unbothered through
+any one person's vacation.
 
 ---
 
@@ -407,14 +433,14 @@ Rate yourself per pillar; the gold column is this document.
 
 | Pillar | Baseline | Solid | Idealized |
 | --- | --- | --- | --- |
-| **I. Environment** | README steps that work | One-command bootstrap + confirmed reset | + prod-parity services, seeded data, parallel checkouts |
-| **II. Config & secrets** | Example env file committed | Behavior in reviewed profiles; secrets local only | + secret scanner at commit and in CI |
+| **I. Environment** | README steps that work | One-command bootstrap + confirmed reset | + target-parity containers/toolchains, seeded fixtures, parallel checkouts |
+| **II. Config & secrets** | Example env file committed | Behavior in reviewed profiles/APIs; secrets local only | + secret scanner at commit and in CI |
 | **III. Documentation** | README + getting-started | What/why vs. how trees; status headers; index | + philosophy & stakeholder contracts, progress log, decision stamps + index, archive discipline |
-| **IV. Testing** | Unit tests in CI | Integration on the real datastore; deterministic; no unexplained skips | + acceptance-first, guardian suites, coverage ratchet, a11y gate |
+| **IV. Testing** | Unit tests in CI | Integration on the real boundary; deterministic; no unexplained skips | + acceptance-first, guardian suites, coverage ratchet, a11y gate |
 | **V. Automation & agents** | Task-runner verbs | Agent context file; runbooks delegate to shared scripts | + safety taxonomy, vendor-file sync, same-day gotcha discipline |
 | **VI. Enforcement** | Format/lint commit hook | Tiered PR-only CI; least privilege; drift gates | + branch protection, changelog gate, hook/lockfile pinning, cost hygiene |
-| **VII. Releases** | Manual tags + notes | Computed version; changelog policy | + runtime version endpoint, refuse-on-red release & hotfix flows, dependency automation |
-| **VIII. Data & continuity** | Scheduled backups | Typed confirmations; PII friction; structured logs | + self-verifying anonymization, restore drills by a second operator |
+| **VII. Releases** | Manual tags + notes | Single-source version (history or manifest+tag gate); changelog policy | + runtime version check, refuse-on-red release & hotfix flows, dependency automation |
+| **VIII. Data & continuity** | Scheduled backups | Typed confirmations; PII & fixture friction; structured logs | + self-verifying anonymization, LFS hygiene, restore drills by a second operator |
 
 ---
 

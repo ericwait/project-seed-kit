@@ -51,6 +51,17 @@ philosophy content, and a gotchas list. Each of these must be *decided* or
 would violate its own rule that policy should be a real decision, not an
 inherited default.
 
+## Archetype mapping
+
+| Pillar / Practice | Webapp / Service | Library / Package / SDK | Native / Desktop / Mobile App |
+| --- | --- | --- | --- |
+| **Environment (`just dev`)** | `.env` + containers + `migrate` + seed | Pinned toolchain + editable/local build | Pinned SDK + assets + simulator/dev run |
+| **Config (`.env.example`)** | Local secrets only (`APP_SECRET_KEY`, `DATABASE_URL`) | Zero required secrets; optional build/runtime toggles | Local signing/API keys or empty |
+| **Primary boundary (Pillar IV)** | Real datastore at prod major version | Real public API, FS/OS, compiled extensions | Real persistence, IPC, target OS/simulator |
+| **Drift gate (`just check-drift`)** | Models vs. committed DB migrations | Public API / codegen / bindings / lockfile sync | Local store schema / generated bindings |
+| **Versioning (Pillar VII)** | History-computed (`GitVersion.yml`) | Manifest single-source + tag-equality gate (or `hatch-vcs`) | History-computed or manifest + tag gate |
+| **Data stewardship (Pillar VIII)** | PII anonymizer + second-operator restore drill | Typed confirmation on snapshot regen; `lfs: false` fast CI | Typed confirmation on fixtures; LFS hydration |
+
 ## File inventory
 
 | File | Tier | Pillar | Status |

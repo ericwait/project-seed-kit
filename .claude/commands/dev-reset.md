@@ -8,8 +8,10 @@ There is no undo.
 
 ## 1. Explain, then confirm
 
-Tell the user plainly what is about to be lost: all local database/service
-state, build caches, and anything not committed to git. Then ask verbatim:
+Tell the user plainly what is about to be lost: for a service, all local
+containers, volumes, and database state; for a library or native app, local
+`build/`, `dist/`, virtualenvs, and in-tree compiled extensions; plus anything
+not committed to git. Then ask verbatim:
 
 > This will destroy your local environment and rebuild it from scratch. All
 > local data will be lost. Continue? (yes/no)
