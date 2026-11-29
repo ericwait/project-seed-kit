@@ -31,15 +31,17 @@ the rest in the Backlog section below, unordered until they're picked up.
 Stand up the scaffolding every later phase depends on, before the first
 feature makes it expensive to retrofit.
 
-- **Task runner with core verbs.** Wire `dev`, `test`, `lint`, `reset` (even
-  as thin wrappers around one placeholder command each).
-  Exit criterion: a new clone runs `[FILL: task-runner] dev` and reaches a
-  running stack with no manual step.
-- **Env contract + secret scanner.** Commit `.env.example`; add a secret
-  scanner as a commit hook and a CI job.
+- **Task runner with core verbs.** Wire `just dev`, `just build`, `just test`,
+  `just lint`, `just check-drift`, `just doctor`, and `just reset`.
+  Exit criterion: a new clone runs `just dev && just doctor` and sees `All green.`
+  with no manual step.
+- **Env contract + secret scanner.** Commit `.env.example` (if using runtime
+  secrets); keep `gitleaks` active in both `.pre-commit-config.yaml` and CI
+  `secret-scan`.
   Exit criterion: committing a fake secret is blocked locally, and a PR that
   slips one past the hook is blocked in CI.
-- **CI fast tier.** Lint + unit tests running on every PR.
+- **CI fast tier + drift gate.** Lint, typecheck, `just check-drift`, and unit /
+  integration tests running on every PR.
   Exit criterion: a red PR shows a named, actionable failure within [FILL:
   target minutes] of push.
 - **Docs skeleton.** `design/`, `development/`, `decisions/`, `archive/`
@@ -51,10 +53,11 @@ feature makes it expensive to retrofit.
 
 Phase 0 complete when:
 
-- [ ] `[FILL: task-runner] dev` brings up a working stack from a clean clone.
-- [ ] `[FILL: task-runner] test` and `[FILL: task-runner] lint` both run in CI
-      on every pull request.
-- [ ] A committed fake secret is caught before it reaches the remote.
+- [ ] `just dev` and `just doctor` succeed from a clean clone.
+- [ ] `just test`, `just lint`, and `just check-drift` run in CI on every pull
+      request.
+- [ ] A committed fake secret is caught before it reaches the remote (both
+      pre-commit and CI `secret-scan`).
 - [ ] `docs/README.md` routes a newcomer to the right tree in one hop.
 
 ## Backlog

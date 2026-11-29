@@ -6,37 +6,51 @@
 
 ## Prerequisites
 
-Install on the host: [FILL: e.g. "brew install docker docker-compose just"] —
-a container runtime, the task runner, and a couple of small CLIs. Nothing
-else touches the host; the toolchain itself lives in containers.
+Install on the host:
+
+- **Task runner:** `just` (and `pre-commit` for local commit hooks).
+- **Archetype runtime (pick what matches this project):**
+  - *Webapp / service:* [FILL: e.g. `docker` / container runtime; services and
+    tooling live in containers].
+  - *Library / package:* [FILL: e.g. `uv` / `mise` / `rustup` — pinned
+    project-local toolchain].
+  - *Native / desktop / mobile app:* [FILL: e.g. Xcode / Android SDK / Rust +
+    system libraries — pinned SDK/toolchain].
 
 ## Quick start
 
 ```bash
 git clone [FILL: repo URL]
 cd [FILL: repo directory]
+
+# If this project uses local runtime secrets (.env.example defines keys):
 cp .env.example .env
-# Generate a local secret — never share this value, never commit it:
+# Generate local secrets — never share these values, never commit .env:
 openssl rand -hex 16
-# Paste the generated value into .env where the placeholder says so, then:
+
 just dev
-just health
+just doctor
 ```
 
-`just health` should report every service up. If it doesn't, see
+`just doctor` runs the read-only environment punch list and should end with
+`All green.` (or `SKIP` only for optional items). If a check fails, see
 Troubleshooting below before doing anything else.
 
 ## What `just dev` does
 
-Idempotent — safe to re-run at any time, including on an already-running
-stack:
+Idempotent — safe to re-run at any time, including on an already-working
+checkout:
 
-1. Materializes local config from `.env` (fails loudly if a required variable
-   is missing).
-2. Starts services (app + datastore + [FILL: cache, proxy, mail-catcher, …]).
-3. Applies the schema (migrations run to the latest version).
-4. Seeds realistic development data, if the datastore is empty.
-5. Prints the URLs and any local credentials it just created.
+- **Webapp / service:** materializes/validates `.env`, starts containerized
+  services (app + datastore + [FILL: cache, proxy, mail-catcher, …]), runs
+  `just migrate`, seeds realistic dev data if empty, and prints URLs and local
+  credentials.
+- **Library / package:** installs the pinned runtime and locked dependencies
+  into a project-local environment, ensures pre-commit hooks are installed, and
+  runs a quick smoke test.
+- **Native app:** verifies the pinned SDK and locked dependencies, prepares
+  local config/assets, and launches or prints instructions for running in
+  dev/simulator mode.
 
 ## Install the commit hooks
 
@@ -46,8 +60,8 @@ One-time, per clone:
 pre-commit install
 ```
 
-Without this, `just lint` still catches everything CI catches — but you'll
-find out at push time instead of commit time.
+Without this, `just lint` and CI still catch everything — but you'll find out
+at push time instead of commit time.
 
 ## Resetting
 
@@ -55,16 +69,17 @@ find out at push time instead of commit time.
 just reset
 ```
 
-Destructive: drops all local data and rebuilds from scratch. Asks for typed
-confirmation before it does anything — the friction is deliberate, not a
-bug. Use it whenever local state feels wrong; the environment is disposable
-by design, so there's no state worth protecting here.
+Destructive: tears down local state (containers and volumes, virtualenvs, or
+build caches) and rebuilds from scratch via `just dev`. Asks for typed
+confirmation before doing anything — the friction is deliberate, not a bug.
+Use it whenever local state feels wrong; the environment is disposable by
+design.
 
 ## Troubleshooting
 
 [FILL: the traps that have actually cost someone time on this project —
-port conflicts, stale volumes, a service that needs a second start. Add an
-entry the day something bites; a missing entry here means the next person
+port conflicts, stale volumes, toolchain cache corruption, simulator reset. Add
+an entry the day something bites; a missing entry here means the next person
 rediscovers it the hard way.]
 
 ## Where to go next

@@ -42,35 +42,44 @@ every pillar:
 
 A new contributor clones the repository, runs one command, and is working
 inside five minutes. That command is idempotent — safe to re-run — and does
-everything: creates local configuration from the committed example, starts the
-services, applies the schema, seeds realistic data, and prints the URLs and
-credentials for what it just built. The host machine needs almost nothing (a
-container runtime and two or three small CLIs); the toolchain lives in
-containers, so nothing is installed into, or depends on, anyone's system
+everything the archetype needs: for a **webapp or service**, it creates local
+configuration from the committed example, starts containerized services, applies
+the schema, seeds realistic data, and prints the URLs and credentials for what
+it just built; for a **library or package**, it installs the pinned toolchain
+and locked dependencies and runs a smoke check; for a **native app**, it
+verifies the pinned SDK/toolchain, prepares local assets, and launches in
+dev/simulator mode. Nothing depends on unpinned global state on anyone's system
 environment.
 
-Development runs the same infrastructure as production — the same datastore at
-the same major version, the same cache, the same proxy pattern — because every
-substitution ("it's just dev") is a place where testing diverges from reality.
-Outbound side effects (email, webhooks, third-party calls) are captured by
-local fakes with inspectable UIs, never sent for real.
+Development maintains **target parity** with production — the same datastore at
+the same major version, cache, and proxy pattern for services; the same pinned
+language runtime and lockfile for libraries; the same target OS/SDK/simulator
+for native apps — because every substitution ("it's just dev") is a place where
+testing diverges from reality. Outbound side effects (email, webhooks,
+third-party calls) are captured by local fakes with inspectable UIs, never sent
+for real.
 
-The environment is disposable: one confirmed command tears it down and rebuilds
+The environment is disposable: one confirmed command (`just reset`) tears down
+local state (containers and volumes, virtualenvs, or build caches) and rebuilds
 it from scratch, so nobody protects a fragile local state or fears
-experimentation. And it is parallel: multiple checkouts run side by side, each
-deriving an isolated namespace and port set deterministically from its path, so
-working on two branches at once costs nothing.
+experimentation. And it is parallel: multiple checkouts run side by side without
+colliding (each deriving an isolated namespace and port set deterministically
+from its path, or keeping dependencies checkout-local), so working on two
+branches at once costs nothing.
 
 **Getting there.**
 
 - Put a task runner (`just`, `make`, `task`, npm scripts) in front of
-  everything, one verb per operation: `dev`, `test`, `lint`, `migrate`, `reset`.
-- Containerize the app and its services; keep host prerequisites to a one-line
-  install.
-- Build the seed early — an empty app teaches nothing.
+  everything, one verb per operation: `dev`, `build`, `test`, `lint`,
+  `check-drift`, `doctor`, `reset` (plus `up`, `down`, `migrate`, `health` for
+  services).
+- Isolate the runtime: containerize services and datastores, pin project-local
+  toolchains (`uv`, `mise`, `rust-toolchain.toml`, devcontainers), and keep
+  host prerequisites to a one-line install.
+- Build seed data or sample fixtures early — an empty app teaches nothing.
 - Make `reset` real, destructive, and confirmed; make `dev` idempotent.
-- Derive per-checkout isolation (project name + port offset) from the checkout
-  path.
+- Keep checkouts isolated (path-derived project names/ports or checkout-local
+  environments).
 
 **It's working when** a new hire ships a reviewed change on day one; "works on
 my machine" has left the vocabulary; people reset their environments casually,
@@ -86,7 +95,9 @@ secrets, live in a machine-local, ignored env file. The split is absolute, and
 it has a consequence worth stating plainly: a developer's convenience toggle
 *cannot* reach a deployment, because every behavioral difference between
 environments is a reviewed line in the repository, not a value someone once
-exported.
+exported. (Pure libraries take configuration via explicit API arguments rather
+than hidden environment variables at import time, while still enforcing secret
+scanning for publishing and CI credentials.)
 
 A committed example file is the contract: it lists every variable the system
 needs, documented, with safe placeholders. Local secrets are generated, never
@@ -162,39 +173,43 @@ would orphan none of your design.
 
 ---
 
-## Pillar IV — Testing: outside-in, on real infrastructure, with named guardians
+## Pillar IV — Testing: outside-in, on real boundaries, with named guardians
 
 The suite has three tiers — unit, integration, end-to-end — weighted
-deliberately toward integration: real request/response cycles against a real
-datastore catch the most failures for the least fragility. New behavior is
-built outside-in: the acceptance test comes first, written from the requirement
-it implements and failing honestly; then the integration test; then units; then
-code until green; then a schema-drift check proving the models and the
-migrations still agree.
+deliberately toward integration: real request/response cycles, real public API
+workflows, or real platform subsystem calls catch the most failures for the
+least fragility. New behavior is built outside-in: the acceptance test comes
+first, written from the requirement it implements and failing honestly; then the
+integration test; then units; then code until green; then a contract/schema-drift
+check (`just check-drift`) proving models and migrations, generated APIs/types,
+or bindings still agree.
 
-The datastore in tests is the production datastore — same engine, same major
-version. Never a mock, never a lighter substitute, because substitutes let
-schema changes lie and engine-specific behavior go untested. Container tooling
-makes this cheap; there is no longer a good excuse.
+**Never mock the primary boundary under test.** Use the real production
+datastore (same engine, same major version) for data-backed apps, the real
+public module boundary and real filesystem/OS primitives for libraries, and the
+real persistence/IPC/platform runtime for native apps — never a lighter
+substitute that lets schema changes, serialization quirks, or platform behavior
+lie. Container tooling, isolated temp workspaces, and simulators make real
+boundaries cheap; there is no longer a good excuse.
 
 The logic whose silent failure would be expensive — money math, scheduling,
-anything feeding a report someone trusts — is protected by **named guardian
-suites**: dedicated, edge-case-heavy test modules, one per load-bearing
-computation, under a standing rule recorded where every contributor and agent
-reads it: *change the computation → update its guardian in the same change.* A
-wrong crash is cheap; a wrong number is not.
+numerical kernels, anything feeding a report someone trusts — is protected by
+**named guardian suites**: dedicated, edge-case-heavy test modules, one per
+load-bearing computation, under a standing rule recorded where every
+contributor and agent reads it: *change the computation → update its guardian in
+the same change.* A wrong crash is cheap; a wrong number is not.
 
 Tests are deterministic — time is frozen, randomness is seeded — and honest: no
 test is skipped without a reason string linking the issue that will unskip it.
 Coverage is a ratchet, not a trophy: CI enforces a floor that only ever rises;
 nobody chases the number, and nobody lets it fall. If there is a UI,
 accessibility checks (axe or equivalent) run against the real built stylesheet
-as a gate, not a suggestion.
+or native view hierarchy as a gate, not a suggestion.
 
 **Getting there.**
 
-- Stand up the three-tier layout and the real datastore in CI before the first
-  feature, while it's cheap.
+- Stand up the three-tier layout and the real boundary (datastore, clean package
+  environment, or simulator) in CI before the first feature, while it's cheap.
 - Write your first acceptance test from a requirement doc, watch it fail, and
   work inward.
 - The day you ship your first load-bearing calculation, give it a guardian
@@ -212,8 +227,9 @@ down.
 Every recurring operation is a command with a name. The task runner is the
 project's operational vocabulary, and everything else — CI, runbooks, AI-agent
 commands — is a thin wrapper over it. Runbooks and agent skills stay under a
-screenful and *delegate*: the logic lives in shared scripts, so a human at a
-terminal and an agent in a session run the exact same code, and there is no
+screenful and *delegate*: the logic lives in shared recipes (`just doctor`,
+`just deps-check`, `just deps-update`, `just reset`) and scripts, so a human at
+a terminal and an agent in a session run the exact same code, and there is no
 drift between what the runbook says and what actually happens. Nothing is
 agent-only; automation that can't be run by hand can't be debugged by hand.
 
@@ -226,19 +242,20 @@ it shares one failure stance: stop at the first failure, surface the raw error,
 never auto-recover past it, never print a secret.
 
 At the repository root sits the agent context file (CLAUDE.md, with
-synchronized siblings for other tools): the map, the design decisions and
-non-goals, the live status of the work, the conventions, the boundaries — and
-above all the **gotchas**: every trap that has ever cost someone an afternoon,
-recorded the day it bit, because those non-inferable facts are the most
-valuable lines in the repository. The file is kept ruthlessly current; a stale
-context file is worse than none, because agents act on it with confidence.
+synchronized siblings such as `GEMINI.md` or `AGENTS.md` checked mechanically
+at commit time and in CI): the map, the design decisions and non-goals, the
+live status of the work, the conventions, the boundaries — and above all the
+**gotchas**: every trap that has ever cost someone an afternoon, recorded the
+day it bit, because those non-inferable facts are the most valuable lines in
+the repository. The file is kept ruthlessly current; a stale context file is
+worse than none, because agents act on it with confidence.
 
 **Getting there.**
 
 - Adopt the CLAUDE.md template (at the repo root) on day one — a skeleton
   beats nothing.
-- Write your first three runbook wrappers for the operations you already
-  repeat by hand.
+- Wire dual-runnable task-runner commands (`just doctor`, `just deps-check`,
+  `just deps-update`) for operations you repeat by hand or run via skills.
 - Add the safety classification the first time a command deletes data.
 - Make "update the context file" part of shipping, with the same-day rule for
   gotchas.
@@ -253,28 +270,32 @@ traps are fenced.
 ## Pillar VI — Enforcement: policy is code
 
 Two layers hold the line. At commit time, hooks run the formatter, the linter,
-the schema-drift check, and the secret scanner — cheap, fast, local. Hook
-versions are pinned to the same versions the lockfile carries and bumped
-together, so local and CI can never disagree about what "formatted" means. In
-CI, every convention that matters has a check: models that drift from
-migrations fail; a release without a changelog entry fails (a `grep`-cheap
-check, absolutely binding); deployment artifacts — compose files, workflow
-definitions — are parsed and linted before they can break a deployment.
+the contract/schema-drift check, sibling agent-file sync verification, and the
+secret scanner — cheap, fast, local. Hook versions are pinned to the same
+versions the lockfile carries and bumped together, so local and CI can never
+disagree about what "formatted" means. In CI, every convention that matters has a
+check: secret scanning (`gitleaks`), workflow/script/agent-sync validation
+(`ops-validate`), models or APIs that drift from contracts (`check-drift`), and
+a `changelog-gate` on release PRs into `main` (a `grep`-cheap check, absolutely
+binding); deployment and packaging artifacts — compose files, package metadata,
+workflow definitions — are parsed and linted before they can break a release.
 
-CI is tiered by risk and cost. The fast tier — lint, types, drift, unit,
-integration — runs on every pull request and finishes in minutes. The full
-gate — end-to-end suites, accessibility, container vulnerability scanning,
-deep review — runs only where it pays: on pull requests into the release
-branch. CI triggers on pull requests, not pushes, so no minutes are spent
-twice; every job carries least-privilege permissions; quota (cache, minutes)
-is managed proactively rather than discovered at the limit. Every non-obvious
-cost decision is commented inline where it's made, so the next maintainer
-doesn't helpfully undo it.
+CI is tiered by risk and cost. The fast tier — secret scan, ops validation,
+lint, types, drift, unit, integration — runs on every pull request and finishes
+in minutes. The full gate — changelog gate, end-to-end suites, accessibility,
+artifact/dependency vulnerability scanning, deep review — runs only where it
+pays: on pull requests into the release branch (`main`). CI triggers on pull
+requests, not pushes, so no minutes are spent twice; every job carries
+least-privilege permissions; quota (cache, minutes) is managed proactively
+rather than discovered at the limit. Every non-obvious cost decision is
+commented inline where it's made, so the next maintainer doesn't helpfully undo
+it.
 
 And the branch model is mechanical, not conventional: branch protection makes
-the trunk unable to receive an unreviewed push — even from an admin in a
-hurry, even from you. The rules a team keeps under pressure are exactly the
-rules a machine keeps for them.
+the trunk (`main` and `develop`) unable to receive an unreviewed push — even
+from an admin in a hurry, even from you. All changes, including hotfix
+back-merges into `develop`, land via pull request. The rules a team keeps under
+pressure are exactly the rules a machine keeps for them.
 
 **Getting there.**
 
@@ -295,25 +316,27 @@ unreviewed; CI cost stays flat while the team grows.
 The version number is computed from git history — tags, branch, distance —
 never hand-edited. Integration builds carry a pre-release label that climbs per
 commit; release builds are the clean tag. The computed version is stamped into
-every build artifact and surfaced at runtime through a health endpoint, so
-"what exactly is running in production?" is one request, never an
-investigation.
+every build artifact (container image label/endpoint, package `__version__`, or
+native binary `--version`) so "what exactly is running?" is one request or one
+flag, never an investigation.
 
 The changelog is a standard, human-readable format (Keep a Changelog), updated
-as work merges — and enforced, not requested: the release path fails,
-mechanically, if the changelog didn't change. The release itself is a guided
-flow that refuses on any red precondition — wrong branch, dirty tree, out of
-sync with the remote, any local gate failing — then states the exact tag it is
-about to create, requires confirmation, tags, pushes, and watches the pipeline
-through to green. On failure it does not silently clean up; it reports what
-failed and how to retry deliberately.
+as work merges — and enforced, not requested: both the release PR gate in CI and
+the local release preflight fail mechanically if `CHANGELOG.md` wasn't updated
+with the target `## [X.Y.Z]` section. The release itself is a guided flow that
+refuses on any red precondition — wrong branch, dirty tree, out of sync with the
+remote, any local gate failing — then states the exact tag it is about to
+create, requires confirmation, tags, pushes, and watches the pipeline through to
+green. On failure it does not silently clean up; it reports what failed and how
+to retry deliberately.
 
-Hotfixes have their own guided path: branch from production, make the smallest
-root-cause fix plus the regression test that proves it, pass the same gates as
-any release — then back-merge into the integration branch, mandatorily, because
-an un-back-merged hotfix is a regression scheduled for the next release. The
-merge strategy (merge commits vs. squash) is chosen deliberately to serve the
-versioning tool, and the choice is written down.
+Hotfixes have their own guided path: branch from production (`main`), make the
+smallest root-cause fix plus the regression test that proves it, pass the same
+gates as any release — then back-merge into the integration branch (`develop`)
+via pull request, mandatorily, because an un-back-merged hotfix is a regression
+scheduled for the next release. The merge strategy (merge commits vs. squash) is
+chosen deliberately to serve the versioning tool, and the choice is written
+down.
 
 Dependencies stay current on two tracks: automated update PRs (Dependabot,
 Renovate) provide the security floor, and a judgment pass — a read-only report
