@@ -10,9 +10,9 @@ full.
 
 - `develop` is the integration branch. `feature/*`, `fix/*`, and `docs/*`
   branch off `develop` and PR back into it.
-- `hotfix/*` branches off `main` (production), PRs to `main`, then
-  back-merges into `develop` — mandatorily, so the fix isn't silently reverted
-  by the next release.
+- `hotfix/*` branches off `main` (production), PRs to `main`, and then
+  back-merges `main` into `develop` via pull request — mandatorily, so the fix
+  isn't silently reverted by the next release.
 - All changes land via pull request. There is no sanctioned direct push to
   `main` or `develop`.
 - Merges use **merge commits, never squash**. The versioning tool reads merge
@@ -20,12 +20,11 @@ full.
 
 ## What CI runs where
 
-- **Fast tier** (lint, types, drift check, unit, integration) runs on every
-  pull request. It's PR-triggered, not push-triggered, so minutes aren't spent
-  twice.
-- **Full gate** (end-to-end suite, accessibility, container vulnerability
-  scan, deep review) runs only on pull requests into `main` — where a red
-  result actually blocks a release.
+- **Fast tier** (`secret-scan`, `ops-validate`, `lint`, `typecheck`,
+  `check-drift`, `unit-tests`, `integration-tests`) runs on every pull request.
+  It's PR-triggered, not push-triggered, so minutes aren't spent twice.
+- **Full gate** (`changelog-gate`, `e2e-tests`, `vuln-scan`) runs only on pull
+  requests into `main` — where a red result actually blocks a release.
 
 See `.github/workflows/ci.yml` for the exact steps.
 
@@ -33,21 +32,22 @@ See `.github/workflows/ci.yml` for the exact steps.
 
 Install once per clone:
 
-```text
-[FILL: pre-commit install]
+```bash
+pre-commit install
 ```
 
-The hooks run the formatter, the linter, the schema-drift check, and a secret
-scanner (gitleaks) before a commit is created — the same checks the fast CI
-tier runs, so a hook failure locally means CI would have failed too.
+The hooks run the secret scanner (`gitleaks`), sibling agent context sync, the
+formatter, the linter, and the contract/schema-drift check before a commit is
+created — the same checks the fast CI tier runs, so a hook failure locally
+means CI would have failed too.
 
 ## Definition of Done
 
 A change is done when, mirroring `CLAUDE.md`:
 
-- [ ] Tests pass at every tier the change touches
-- [ ] Lint, format, and types are clean
-- [ ] Schema-drift check is clean, if models changed
+- [ ] Tests pass at every tier the change touches (`just test`)
+- [ ] Lint, format, and types are clean (`just lint`, `just typecheck`)
+- [ ] Contract / schema-drift check is clean (`just check-drift`)
 - [ ] Docs are updated, if behavior or structure changed
 - [ ] Changelog entry added, if the change is user-facing
 - [ ] Decision stamp + decisions index row added, if a decision was made

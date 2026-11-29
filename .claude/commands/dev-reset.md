@@ -1,14 +1,15 @@
 ---
-description: Nuclear dev reset — drop local services/volumes, rebuild, reseed
+description: Nuclear dev reset — drop local state/volumes, rebuild, reseed
 ---
 
 You are running the `/dev-reset` skill. **DESTRUCTIVE.** This permanently
-deletes local services, volumes, and any data they hold. There is no undo.
+deletes local services, volumes, build caches, and any local data they hold.
+There is no undo.
 
 ## 1. Explain, then confirm
 
-Tell the user plainly what is about to be lost: all local database state, any
-local service data, anything not committed to git. Then ask verbatim:
+Tell the user plainly what is about to be lost: all local database/service
+state, build caches, and anything not committed to git. Then ask verbatim:
 
 > This will destroy your local environment and rebuild it from scratch. All
 > local data will be lost. Continue? (yes/no)
@@ -38,16 +39,16 @@ rubber-stamped second one.
 If `just reset` exits non-zero, stop and surface the raw error. Do not retry,
 do not fall back to a manual teardown.
 
-## 3. Rebuild
+## 3. Verify
 
-Run `just dev`. This is the project's idempotent bootstrap — it should bring
-services up, apply schema, seed data, and print the URLs and credentials for
-what it built.
+`just reset` invokes `just dev` after teardown. If `just health` is defined
+and implemented for this project, run it once as a smoke test and report the
+result.
 
 ## On success
 
-Report the URLs/credentials `just dev` printed. If `just health` is
-available, run it once as a smoke test and report the result.
+Report what `just dev` built (URLs, credentials, or installed toolchain/build
+status) and the `just health` result if applicable.
 
 ## On failure at any step
 

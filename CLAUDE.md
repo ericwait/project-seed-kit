@@ -7,7 +7,8 @@
   HOW TO USE
   1. Save as CLAUDE.md at your repository root. If you use other agent tools,
      keep their context files (GEMINI.md, AGENTS.md, .cursorrules) identical
-     in substance and change them in the same commit.
+     to CLAUDE.md and change them in the same commit (enforced by pre-commit
+     and CI `ops-validate`).
   2. Replace every [PLACEHOLDER]; delete any section that doesn't apply.
   3. Delete these guidance comments as sections become real — they don't
      render, but they cost agent context forever if left in.
@@ -30,9 +31,10 @@
 
 ## What This Repository Is
 
-[PROJECT NAME] — [one sentence: what it is and who it serves].
+[PROJECT NAME] — [one sentence: what it is, its archetype (webapp/service,
+library/package, or native app), and who it serves].
 
-**Status:** [In development | Beta | Live in production at [URL] since [date]].
+**Status:** [In development | Beta | Live in production at [URL] / Published at [Registry] since [date]].
 
 ## Goal & Guiding Principle
 
@@ -53,23 +55,27 @@ doc if one exists.]
 [docs/design/]          The what & why — domain, decisions (implementation-agnostic)
 [docs/development/]     The how — setup, testing, daily workflow
 [scripts/ or ops/]      [operational glue: deploys, pipelines, runbooks]
-[<task-runner file>]    Canonical commands — the entry point for every operation
+justfile                Canonical commands — the entry point for every operation
 [<lockfile>]            Locked dependency versions (committed)
 ```
 
 ## Commands
 
 <!-- The canonical verbs an agent will use constantly. Keep this table tiny;
-     defer the full list to `<task-runner> --list`. -->
+     defer the full list to `just --list`. Delete optional service verbs (`up`,
+     `down`, `migrate`, `health`) if this is a library or native app without
+     background services. -->
 
 | Task | Command |
 | --- | --- |
-| Run the app locally | `[cmd]` |
-| Run tests (all / one tier) | `[cmd]` / `[cmd <tier>]` |
-| Lint + format | `[cmd]` |
-| Type check | `[cmd]` |
-| Apply schema changes | `[cmd]` |
-| Reset the environment | `[cmd]` — destructive; asks for confirmation |
+| Bootstrap / run locally | `just dev` |
+| Build distributable artifact | `just build` |
+| Run tests (all / one tier) | `just test` / `just test <unit\|integration\|e2e>` |
+| Lint / auto-format | `just lint` / `just fmt` |
+| Type check | `just typecheck` |
+| Check contract / schema drift | `just check-drift` |
+| Environment health check | `just doctor` |
+| Reset the environment | `just reset` — destructive; asks for confirmation |
 
 ## Key Design Decisions — and Non-Goals
 
@@ -78,10 +84,10 @@ doc if one exists.]
      as goals — they stop well-meant scope creep. -->
 
 - **[Decision]:** [what was decided and the one-line why]. See [link].
-- **[Infrastructure parity]:** [e.g. "Tests run against the real [datastore],
-  not a substitute — the app uses [specific features], and substitutes let
-  schema changes lie."]
-- **[Auth / access model]:** [one line + link to the design doc].
+- **[Target & boundary parity]:** [e.g. "Tests exercise the real primary
+  boundary — real [datastore] at production major version / real filesystem and
+  clean package install / real platform simulator — never a lighter mock."]
+- **[Auth / access or public API model]:** [one line + link to the design doc].
 - **Non-goals:** [what this project deliberately does not do, and why].
 
 ## Current State / Active Work
@@ -97,25 +103,30 @@ Link the plan/backlog doc.]
 <!-- The rules an agent and a new human must follow. Every rule that matters
      should also have an enforcement hook (pre-commit or CI) — name it. -->
 
-- **Branching:** [the full model, spelled out so automation honors it: the
-  integration branch, what PRs into what, how releases and hotfixes flow, and
-  any sanctioned push exceptions].
-- **All changes land via [PRs / your process];** [what CI runs where].
+- **Branching:** `develop` is the integration branch; `feature/*`, `fix/*`, and
+  `docs/*` PR into `develop`. `hotfix/*` branches off `main`, PRs to `main`, and
+  back-merges `main` into `develop` via PR. Merge commits only (never squash).
+- **All changes land via PRs;** CI runs fast-tier checks on every PR and the
+  full gate (including `changelog-gate`, `e2e`, `vuln-scan`) on PRs into `main`.
 - **Testing:** [the philosophy in one line — e.g. "acceptance-first: behavior
-  test → integration → unit → code → schema-drift check. Never mock the
-  datastore."]
+  test → integration → unit → code → `just check-drift`. Never mock the
+  primary boundary under test."]
 - **Guardian tests:** [name the invariant suites protecting load-bearing logic,
   and the rule: change the logic → update its guardian in the same change].
-- **Format / lint:** [exact commands; the commit hook and its one-time install].
-- **Schema changes:** [how they're made; how drift is caught].
-- **Changelog:** [format + when it must be updated; note that release gates on it].
-- **Docs:** [where what/why vs. how live; the status-header habit; the
-  source-of-truth rule: summaries defer and link, never duplicate].
+- **Format / lint:** `just fmt` / `just lint`; enforced by `.pre-commit-config.yaml`
+  and CI `lint`.
+- **Contract / schema drift:** [how schemas/contracts/generated artifacts are
+  updated; enforced by `just check-drift` in pre-commit and CI].
+- **Changelog:** Keep a Changelog (`CHANGELOG.md`); PRs targeting `main` are
+  mechanically gated by CI `changelog-gate` and `/release` preflight.
+- **Docs:** `docs/design/` (what/why, implementation-agnostic) vs.
+  `docs/development/` (how); summaries defer and link, never duplicate.
 - **Secrets:** never commit or print secrets. Behavior lives in reviewed
-  config; secrets live in the machine-local env file; `[.env.example]` is the
-  contract; [scanner] blocks the accident at commit time.
-- **Agent-file sync:** this file and [GEMINI.md / siblings] change in the same
-  commit.
+  config; machine-local secrets (if any) live in `.env` matching `.env.example`;
+  `gitleaks` blocks leaks in pre-commit and CI `secret-scan`.
+- **Agent-file sync:** this file and any siblings (`GEMINI.md`, `AGENTS.md`,
+  `.cursorrules`) must stay identical — enforced by pre-commit and CI
+  `ops-validate`.
 - **License:** [state it — chosen deliberately, not inherited by default].
 
 ## Definition of Done
@@ -123,9 +134,9 @@ Link the plan/backlog doc.]
 <!-- What must be true before any change is complete. An agent should
      self-check this list before declaring victory. -->
 
-- [ ] Tests pass at every tier the change touches (`[cmd]`)
-- [ ] Lint, format, and types clean (`[cmd]`)
-- [ ] Schema-drift check clean, if models changed
+- [ ] Tests pass at every tier the change touches (`just test`)
+- [ ] Lint, format, and types clean (`just lint`, `just typecheck`)
+- [ ] Contract / schema-drift check clean (`just check-drift`)
 - [ ] Docs updated, if behavior or structure changed
 - [ ] Changelog entry, if user-facing
 - [ ] [Accessibility check, if UI changed]
@@ -158,8 +169,8 @@ boundaries; never push without an explicit ask."]
 - **[Version-coupling trap]:** [two pins that must move together — e.g. "the
   commit hook's linter version must match the lockfile's; bump both together
   or local and CI disagree about formatting"].
-- **[Parity trap]:** [any place dev and prod genuinely differ, and what that
-  difference breaks].
+- **[Parity trap]:** [any place dev and prod/target genuinely differ, and what
+  that difference breaks].
 
 ## Maintaining This File
 

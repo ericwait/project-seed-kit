@@ -5,8 +5,8 @@ argument-hint: [issue# | URL | "problem description"]
 
 You are running the `/hotfix` skill. Takes a production bug from a GitHub
 issue to an open PR on `main`: establish the issue, branch, fix it
-surgically, gate it, open the PR. **Writes** — an issue (maybe), a branch,
-commits, a PR.
+surgically, gate it, open the PR, and back-merge to `develop` via PR after
+release. **Writes** — an issue (maybe), branches, commits, PRs.
 
 ## Argument
 
@@ -39,11 +39,11 @@ untestable, say why in the PR body.
 
 ## 3. Changelog — required, never deferred
 
-Compute the predicted next patch version (`just version`, bumped patch) and
-author a new `## [X.Y.Z] — YYYY-MM-DD` section in `CHANGELOG.md` now, Keep a
-Changelog format, under `### Fixed` (or `### Changed` for a behavior change).
-`/release` has final say on the version/date if timing slips. Enforce the
-diff touched it — do not skip:
+Compute the predicted next patch version (`just version released`, bumped
+patch) and author a new `## [X.Y.Z] — YYYY-MM-DD` section in `CHANGELOG.md`
+now, Keep a Changelog format, under `### Fixed` (or `### Changed` for a
+behavior change). `/release` has final say on the version/date if timing slips.
+Enforce the diff touched it — do not skip:
 
 ```bash
 git diff origin/main --name-only | grep -qx CHANGELOG.md \
@@ -55,9 +55,9 @@ git diff origin/main --name-only | grep -qx CHANGELOG.md \
 Commit as `fix([scope]): [imperative subject]`, body explaining what broke
 and why the fix works, footer `Closes #[issue]`.
 
-Run `just lint`, `just typecheck`, `just test` — require all green before
-opening a PR. Stop and print the failing output if any fail; fix, re-commit,
-re-run. Don't push through red.
+Run `just lint`, `just typecheck`, `just check-drift`, and `just test` —
+require all green before opening a PR. Stop and print the failing output if
+any fail; fix, re-commit, re-run. Don't push through red.
 
 ```bash
 git push -u origin hotfix/[slug]
@@ -67,20 +67,23 @@ gh pr create --base main --title "fix([scope]): [subject]" --body "..."
 PR body: what broke, what changed, the regression test added, `Closes
 #[issue]`.
 
-## 5. Back-merge to `develop` — mandatory, not optional
+## 5. Back-merge to `develop` via PR — mandatory, not optional
 
-After the PR merges and the release that ships it has tagged:
+After the PR merges and the release that ships it has tagged (`[tag]`),
+open a back-merge PR into `develop` (never direct-push — `develop` is
+protected and PR-only):
 
 ```bash
-git checkout develop && git pull --ff-only
+git fetch origin main develop
+git switch -c "chore/back-merge-[tag]" origin/develop
 git merge origin/main -m "chore: back-merge main ([tag] hotfix) into develop"
-git push
+git push -u origin "chore/back-merge-[tag]"
+gh pr create --base develop \
+  --title "chore: back-merge [tag] hotfix into develop" \
+  --body "Back-merges \`main\` ([tag]) into \`develop\` so the hotfix is never regressed on the next release."
 ```
 
-This is the **single sanctioned direct push** in this branch model —
-everything else lands via PR. It's sanctioned because the content was
-already CI-gated on the hotfix PR and the release; a PR here would gate
-nothing new. Skipping it is not optional: an un-back-merged hotfix is a
+Skipping the back-merge is not optional: an un-back-merged hotfix is a
 regression scheduled for the next release, since `develop` would silently
 regain the bug.
 

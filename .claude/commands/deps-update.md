@@ -6,51 +6,26 @@ You are running the `/deps-update` skill. WRITES to the lockfile and rebuilds
 the environment. **Never commits** — it leaves a reviewable diff for the
 human to inspect and commit themselves.
 
-## 1. Require a clean tree
+## 1. Run the shared upgrade flow
 
-`git status --porcelain` must be empty. Abort otherwise: "Uncommitted
-changes — commit or stash before running `/deps-update`." The diff this skill
-produces must start from a clean baseline or it can't be reviewed in
-isolation.
-
-## 2. Upgrade the lockfile
+Delegate to `just deps-update` (Practices Playbook Pillar V — human and agent
+run the exact same script):
 
 ```bash
-# FILL: the per-ecosystem lockfile-upgrade command, e.g.:
-#   uv lock --upgrade           (Python, uv)
-#   npm update && npm install   (Node)
-#   bundle update                (Ruby)
+just deps-update
 ```
 
-Report the set of packages that moved (name, old version to new version).
+`just deps-update` enforces the project's asymmetric rollback contract:
 
-## 3. Rebuild / reinstall
-
-Run whatever this project uses to rebuild its environment from the new
-lockfile (e.g. `just build`, or the ecosystem's install step). **On build
-failure:**
-
-```bash
-git checkout -- [lockfile]
-```
-
-Report the failing package(s) and stop. Roll all the way back — a broken
-build means the upgrade itself is not viable yet, so there's nothing to
-leave for review.
-
-## 4. Run tests
-
-```bash
-just test
-```
-
-**On test failure:** do **not** roll back. Leave the lockfile diff in place —
-the human needs to see exactly what changed to understand what broke. Print
-which tests failed, then stop.
-
-This is a deliberately asymmetric rollback policy: a build failure means the
-upgrade doesn't work at all (nothing to inspect); a test failure means it
-works differently (everything to inspect).
+1. **Clean working tree required** — aborts if `git status --porcelain` is
+   non-empty so the lockfile diff starts from a clean baseline.
+2. **Upgrade the lockfile** — updates pinned dependencies and reports what
+   moved.
+3. **Rebuild (`just build`)** — **on build failure**, rolls back the lockfile
+   (`git checkout -- [lockfile]`), reports the failing package(s), and stops.
+4. **Run tests (`just test`)** — **on test failure**, leaves the lockfile diff
+   in place so the human can inspect exactly what changed, prints the failing
+   tests, and stops.
 
 ## On success
 

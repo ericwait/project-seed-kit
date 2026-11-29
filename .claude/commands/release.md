@@ -19,22 +19,25 @@ other value — abort with a one-line error before touching anything.
 2. **In sync with `origin/main`.** `git fetch origin main`, then compare. If
    local is ahead: abort "Push first." If behind: abort "Pull first."
 3. **Working tree clean.** `git status --porcelain` empty.
-4. **Local gates green:** `just lint`, `just typecheck`, `just test`. Run all
-   three; if any fail, stop and print the failing output verbatim. Do not
-   tag.
+4. **Local gates green:** `just lint`, `just typecheck`, `just check-drift`,
+   and `just test`. Run all four; if any fail, stop and print the failing
+   output verbatim. Do not tag.
 5. **Changelog has a section for the target version.** See below — this is a
    mechanical check, not a judgment call.
 
 ## Compute the target version
 
-- Current version: `just version`.
-- Bump it per `$ARGUMENTS` (major/minor/patch) to get the target `X.Y.Z`.
+- Base released version: `just version released` (the latest released `X.Y.Z`
+  tag on `main`, or `0.0.0` before the first release — never a pre-tag
+  next-version prediction, which would double-bump).
+- Bump that base version per `$ARGUMENTS` (`major`, `minor`, or `patch`) to get
+  the target `X.Y.Z`.
 - Mechanically confirm `CHANGELOG.md` contains a `## [X.Y.Z]` section:
   ```bash
   grep -q "^## \[X.Y.Z\]" CHANGELOG.md || { echo "CHANGELOG.md has no section for X.Y.Z"; exit 1; }
   ```
   Abort if it doesn't — do not write the section yourself; the changelog is
-  authored by the change that earned it, not by this skill.
+  authored by the release PR that earned it, not by this skill.
 
 ## Confirm and tag
 

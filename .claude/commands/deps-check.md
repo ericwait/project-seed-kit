@@ -5,16 +5,13 @@ description: Report outdated dependencies — read-only
 You are running the `/deps-check` skill. READ-ONLY. Do not upgrade anything —
 that's `/deps-update`. This only reports.
 
-## 1. List outdated dependencies
+## 1. Run the shared dependency report
 
-Run the outdated-dependency command for this project's ecosystem(s):
+Run the project's canonical command (Practices Playbook Pillar V — human and
+agent run the same script):
 
 ```bash
-# FILL: the per-ecosystem "what's outdated" command, e.g.:
-#   uv tree --outdated          (Python, uv)
-#   npm outdated                (Node)
-#   go list -u -m all           (Go)
-#   bundle outdated             (Ruby)
+just deps-check
 ```
 
 Parse the output into package / current version / latest version.
@@ -48,7 +45,7 @@ Table: `package | current | latest | category | action`.
 
 Actions:
 
-- `safe-update` — within the existing pin, /deps-update can pick it up.
+- `safe-update` — within the existing pin, `/deps-update` can pick it up.
 - `review` — new major, or otherwise flagged; needs a human decision.
 - `defer` — minor lag, no urgency.
 
