@@ -20,6 +20,13 @@ Desktop.ini
 *.swp
 *~
 
+# --- Agent local state (Pillar V) --------------------------------------------
+# Ignore machine-local Claude state (.claude/settings.local.json, caches) while
+# keeping committed project skills under .claude/commands/ tracked.
+.claude/*
+!.claude/commands/
+!.claude/commands/**
+
 # --- Dependency + build output (FILL for your archetype) ----------------------
 # Web / JS / TS:
 #   node_modules/
