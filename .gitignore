@@ -20,13 +20,30 @@ Desktop.ini
 *.swp
 *~
 
-# --- Dependency + build output -------------------------------------------------
-# FILL: your language's dependency and build directories, e.g.:
+# --- Dependency + build output (FILL for your archetype) ----------------------
+# Web / JS / TS:
 #   node_modules/
+#   dist/
+#   .next/
+#   build/
+#
+# Python:
 #   .venv/
+#   __pycache__/
+#   *.egg-info/
 #   dist/
 #   build/
+#
+# Rust / Go / JVM:
 #   target/
+#   bin/
+#   out/
+#
+# Native (macOS / iOS / Android / Desktop):
+#   DerivedData/
+#   *.xcarchive
+#   .gradle/
+#   build/
 
 # --- Test / coverage output ----------------------------------------------------
 htmlcov/
