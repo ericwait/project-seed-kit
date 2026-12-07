@@ -62,3 +62,4 @@ coverage/
 # Real data never enters git — Playbook Pillar VIII. Exports, dumps, and
 # fixtures derived from production belong on disk only, never in a commit.
 data/
+.obsidian
